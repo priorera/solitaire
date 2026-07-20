@@ -63,7 +63,7 @@
             display: flex;
             flex-direction: column;
             text-align: center;
-            min-width: 70px;
+            min-width: 55px;
         }
         
         .stat-group span {
@@ -265,6 +265,12 @@
             <div class="record">Best: <span id="best-time">--:--</span></div>
         </div>
         
+        <div class="stat-group">
+            <div>PLAYS</div>
+            <span id="game-count-display">...</span>
+            <div class="record">Global</div>
+        </div>
+
         <button id="btn-new-game-header" onclick="initGame()">New Game</button>
         
         <div class="stat-group">
@@ -367,12 +373,28 @@
 
     let bestTime = getStorage('solitaire_best_time') ? parseInt(getStorage('solitaire_best_time')) : null;
     let bestMoves = getStorage('solitaire_best_moves') ? parseInt(getStorage('solitaire_best_moves')) : null;
+    let globalGameCount = 1;
 
     document.getElementById('best-time').innerText = bestTime !== null ? formatTime(bestTime) : '--:--';
     document.getElementById('best-moves').innerText = bestMoves !== null ? bestMoves : '--';
 
     /* --- INITIALIZATION --- */
-    function initGame() {
+    async function initGame() {
+        // Fetch and increment universal global counter using public Abacus API
+        try {
+            let response = await fetch('https://abacus.jasoncameron.dev/hit/casino-solitaire-game/total-plays');
+            let data = await response.json();
+            if (data && typeof data.value !== 'undefined') {
+                globalGameCount = data.value;
+            }
+        } catch(e) {
+            console.warn("Could not reach global counter API. Using local increment fallback.", e);
+            globalGameCount = getStorage('solitaire_local_plays') ? parseInt(getStorage('solitaire_local_plays')) + 1 : 1;
+            setStorage('solitaire_local_plays', globalGameCount);
+        }
+
+        document.getElementById('game-count-display').innerText = globalGameCount;
+
         document.getElementById('victory').style.display = 'none';
         document.getElementById('autofinish-modal').style.display = 'none';
         
@@ -436,6 +458,7 @@
         document.getElementById('move-display').innerText = state.moves;
         document.getElementById('best-time').innerText = bestTime !== null ? formatTime(bestTime) : '--:--';
         document.getElementById('best-moves').innerText = bestMoves !== null ? bestMoves : '--';
+        document.getElementById('game-count-display').innerText = globalGameCount;
     }
 
     /* --- RENDERING --- */
