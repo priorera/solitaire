@@ -35,7 +35,7 @@
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
             padding: 10px;
-            padding-bottom: 25px; /* Account for mobile browser UI / bottom bar */
+            padding-bottom: 50px; /* Account for dynamic wrapped footer */
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -63,7 +63,7 @@
             display: flex;
             flex-direction: column;
             text-align: center;
-            min-width: 55px;
+            min-width: 70px;
         }
         
         .stat-group span {
@@ -253,6 +253,39 @@
 
         .spacer { visibility: hidden; }
 
+        /* Footer Counter Styling - Fully Dynamic & Responsive */
+        #footer-counter {
+            position: fixed;
+            bottom: 4px;
+            left: 10px;
+            right: 10px;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.45);
+            font-size: min(3vw, 11px);
+            letter-spacing: 0.3px;
+            pointer-events: none;
+            z-index: 10;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 2px 8px;
+        }
+
+        #footer-counter span {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        #footer-counter strong {
+            color: rgba(255, 215, 0, 0.75);
+            font-weight: bold;
+        }
+
+        .footer-divider {
+            color: rgba(255, 255, 255, 0.3);
+        }
+
     </style>
 </head>
 <body>
@@ -265,12 +298,6 @@
             <div class="record">Best: <span id="best-time">--:--</span></div>
         </div>
         
-        <div class="stat-group">
-            <div>PLAYS</div>
-            <span id="game-count-display">...</span>
-            <div class="record">Global</div>
-        </div>
-
         <button id="btn-new-game-header" onclick="initGame()">New Game</button>
         
         <div class="stat-group">
@@ -311,6 +338,14 @@
         <div id="tableau-5" class="pile tableau"><div class="empty-slot"></div></div>
         <div id="tableau-6" class="pile tableau"><div class="empty-slot"></div></div>
     </div>
+</div>
+
+<div id="footer-counter">
+    <span>Worldwide Games Played: <strong id="worldwide-count-display">...</strong></span>
+    <span class="footer-divider">•</span>
+    <span>Worldwide Record Time: <strong id="worldwide-time-display">--:--</strong></span>
+    <span class="footer-divider">•</span>
+    <span>Worldwide Record Moves: <strong id="worldwide-moves-display">--</strong></span>
 </div>
 
 <div id="autofinish-modal" class="overlay">
@@ -373,10 +408,15 @@
 
     let bestTime = getStorage('solitaire_best_time') ? parseInt(getStorage('solitaire_best_time')) : null;
     let bestMoves = getStorage('solitaire_best_moves') ? parseInt(getStorage('solitaire_best_moves')) : null;
+    
     let globalGameCount = 1;
+    let worldwideBestTime = getStorage('solitaire_worldwide_best_time') ? parseInt(getStorage('solitaire_worldwide_best_time')) : null;
+    let worldwideBestMoves = getStorage('solitaire_worldwide_best_moves') ? parseInt(getStorage('solitaire_worldwide_best_moves')) : null;
 
     document.getElementById('best-time').innerText = bestTime !== null ? formatTime(bestTime) : '--:--';
     document.getElementById('best-moves').innerText = bestMoves !== null ? bestMoves : '--';
+    document.getElementById('worldwide-time-display').innerText = worldwideBestTime !== null ? formatTime(worldwideBestTime) : '--:--';
+    document.getElementById('worldwide-moves-display').innerText = worldwideBestMoves !== null ? worldwideBestMoves : '--';
 
     /* --- INITIALIZATION --- */
     async function initGame() {
@@ -393,7 +433,35 @@
             setStorage('solitaire_local_plays', globalGameCount);
         }
 
-        document.getElementById('game-count-display').innerText = globalGameCount;
+        // Fetch global record time
+        try {
+            let resTime = await fetch('https://abacus.jasoncameron.dev/get/casino-solitaire-game/record-time');
+            let dataTime = await resTime.json();
+            if (dataTime && typeof dataTime.value !== 'undefined' && dataTime.value > 0) {
+                if (worldwideBestTime === null || dataTime.value < worldwideBestTime) {
+                    worldwideBestTime = dataTime.value;
+                }
+            }
+        } catch(e) {
+            console.warn("Could not fetch worldwide record time.", e);
+        }
+
+        // Fetch global record moves
+        try {
+            let resMoves = await fetch('https://abacus.jasoncameron.dev/get/casino-solitaire-game/record-moves');
+            let dataMoves = await resMoves.json();
+            if (dataMoves && typeof dataMoves.value !== 'undefined' && dataMoves.value > 0) {
+                if (worldwideBestMoves === null || dataMoves.value < worldwideBestMoves) {
+                    worldwideBestMoves = dataMoves.value;
+                }
+            }
+        } catch(e) {
+            console.warn("Could not fetch worldwide record moves.", e);
+        }
+
+        document.getElementById('worldwide-count-display').innerText = globalGameCount;
+        document.getElementById('worldwide-time-display').innerText = worldwideBestTime !== null ? formatTime(worldwideBestTime) : '--:--';
+        document.getElementById('worldwide-moves-display').innerText = worldwideBestMoves !== null ? worldwideBestMoves : '--';
 
         document.getElementById('victory').style.display = 'none';
         document.getElementById('autofinish-modal').style.display = 'none';
@@ -458,7 +526,9 @@
         document.getElementById('move-display').innerText = state.moves;
         document.getElementById('best-time').innerText = bestTime !== null ? formatTime(bestTime) : '--:--';
         document.getElementById('best-moves').innerText = bestMoves !== null ? bestMoves : '--';
-        document.getElementById('game-count-display').innerText = globalGameCount;
+        document.getElementById('worldwide-count-display').innerText = globalGameCount;
+        document.getElementById('worldwide-time-display').innerText = worldwideBestTime !== null ? formatTime(worldwideBestTime) : '--:--';
+        document.getElementById('worldwide-moves-display').innerText = worldwideBestMoves !== null ? worldwideBestMoves : '--';
     }
 
     /* --- RENDERING --- */
@@ -680,6 +750,15 @@
             if (bestMoves === null || state.moves < bestMoves) {
                 bestMoves = state.moves;
                 setStorage('solitaire_best_moves', bestMoves);
+            }
+
+            if (worldwideBestTime === null || state.time < worldwideBestTime) {
+                worldwideBestTime = state.time;
+                setStorage('solitaire_worldwide_best_time', worldwideBestTime);
+            }
+            if (worldwideBestMoves === null || state.moves < worldwideBestMoves) {
+                worldwideBestMoves = state.moves;
+                setStorage('solitaire_worldwide_best_moves', worldwideBestMoves);
             }
 
             document.getElementById('win-time').innerText = formatTime(state.time);
