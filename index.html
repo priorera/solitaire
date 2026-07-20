@@ -282,10 +282,6 @@
             font-weight: bold;
         }
 
-        .footer-divider {
-            color: rgba(255, 255, 255, 0.3);
-        }
-
     </style>
 </head>
 <body>
@@ -342,10 +338,6 @@
 
 <div id="footer-counter">
     <span>Worldwide Games Played: <strong id="worldwide-count-display">...</strong></span>
-    <span class="footer-divider">•</span>
-    <span>Worldwide Record Time: <strong id="worldwide-time-display">--:--</strong></span>
-    <span class="footer-divider">•</span>
-    <span>Worldwide Record Moves: <strong id="worldwide-moves-display">--</strong></span>
 </div>
 
 <div id="autofinish-modal" class="overlay">
@@ -366,19 +358,13 @@
 <script>
     /* --- UTILS & STORAGE --- */
     function setStorage(name, value) {
-        try {
-            window.localStorage.setItem(name, value.toString());
-        } catch(e) {
-            console.warn("LocalStorage unavailable.");
-        }
+        try { window.localStorage.setItem(name, value.toString()); } 
+        catch(e) { console.warn("LocalStorage unavailable."); }
     }
 
     function getStorage(name) {
-        try {
-            return window.localStorage.getItem(name);
-        } catch(e) {
-            return null;
-        }
+        try { return window.localStorage.getItem(name); } 
+        catch(e) { return null; }
     }
 
     function formatTime(seconds) {
@@ -391,77 +377,39 @@
     const SUITS = ['♠', '♥', '♣', '♦'];
     const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
     
+    // API CONFIGURATION
+    const API_BASE = 'https://abacus.jasoncameron.dev';
+    const NAMESPACE = 'casino-solitaire-game';
+    const PLAYS_KEY = 'total-plays';
+
     let state = {
-        deck: [],
-        stock: [],
-        waste: [],
-        foundations: [[], [], [], []],
-        tableau: [[], [], [], [], [], [], []],
-        moves: 0,
-        time: 0,
-        timerInterval: null,
-        isPlaying: false,
-        autoFinishPrompted: false,
-        isAutoFinishing: false,
-        autoInterval: null
+        deck: [], stock: [], waste: [], foundations: [[], [], [], []], tableau: [[], [], [], [], [], [], []],
+        moves: 0, time: 0, timerInterval: null, isPlaying: false, autoFinishPrompted: false, isAutoFinishing: false, autoInterval: null
     };
 
     let bestTime = getStorage('solitaire_best_time') ? parseInt(getStorage('solitaire_best_time')) : null;
     let bestMoves = getStorage('solitaire_best_moves') ? parseInt(getStorage('solitaire_best_moves')) : null;
     
     let globalGameCount = 1;
-    let worldwideBestTime = getStorage('solitaire_worldwide_best_time') ? parseInt(getStorage('solitaire_worldwide_best_time')) : null;
-    let worldwideBestMoves = getStorage('solitaire_worldwide_best_moves') ? parseInt(getStorage('solitaire_worldwide_best_moves')) : null;
 
     document.getElementById('best-time').innerText = bestTime !== null ? formatTime(bestTime) : '--:--';
     document.getElementById('best-moves').innerText = bestMoves !== null ? bestMoves : '--';
-    document.getElementById('worldwide-time-display').innerText = worldwideBestTime !== null ? formatTime(worldwideBestTime) : '--:--';
-    document.getElementById('worldwide-moves-display').innerText = worldwideBestMoves !== null ? worldwideBestMoves : '--';
 
-    /* --- INITIALIZATION --- */
+    /* --- INITIALIZATION & API FETCHING --- */
     async function initGame() {
-        // Fetch and increment universal global counter using public Abacus API
+        // Track games played
         try {
-            let response = await fetch('https://abacus.jasoncameron.dev/hit/casino-solitaire-game/total-plays');
-            let data = await response.json();
-            if (data && typeof data.value !== 'undefined') {
+            let response = await fetch(`${API_BASE}/hit/${NAMESPACE}/${PLAYS_KEY}`);
+            if (response.ok) {
+                let data = await response.json();
                 globalGameCount = data.value;
             }
         } catch(e) {
-            console.warn("Could not reach global counter API. Using local increment fallback.", e);
             globalGameCount = getStorage('solitaire_local_plays') ? parseInt(getStorage('solitaire_local_plays')) + 1 : 1;
             setStorage('solitaire_local_plays', globalGameCount);
         }
 
-        // Fetch global record time
-        try {
-            let resTime = await fetch('https://abacus.jasoncameron.dev/get/casino-solitaire-game/record-time');
-            let dataTime = await resTime.json();
-            if (dataTime && typeof dataTime.value !== 'undefined' && dataTime.value > 0) {
-                if (worldwideBestTime === null || dataTime.value < worldwideBestTime) {
-                    worldwideBestTime = dataTime.value;
-                }
-            }
-        } catch(e) {
-            console.warn("Could not fetch worldwide record time.", e);
-        }
-
-        // Fetch global record moves
-        try {
-            let resMoves = await fetch('https://abacus.jasoncameron.dev/get/casino-solitaire-game/record-moves');
-            let dataMoves = await resMoves.json();
-            if (dataMoves && typeof dataMoves.value !== 'undefined' && dataMoves.value > 0) {
-                if (worldwideBestMoves === null || dataMoves.value < worldwideBestMoves) {
-                    worldwideBestMoves = dataMoves.value;
-                }
-            }
-        } catch(e) {
-            console.warn("Could not fetch worldwide record moves.", e);
-        }
-
-        document.getElementById('worldwide-count-display').innerText = globalGameCount;
-        document.getElementById('worldwide-time-display').innerText = worldwideBestTime !== null ? formatTime(worldwideBestTime) : '--:--';
-        document.getElementById('worldwide-moves-display').innerText = worldwideBestMoves !== null ? worldwideBestMoves : '--';
+        updateStatsUI();
 
         document.getElementById('victory').style.display = 'none';
         document.getElementById('autofinish-modal').style.display = 'none';
@@ -475,12 +423,9 @@
         state.isPlaying = true;
         state.autoFinishPrompted = false;
         state.isAutoFinishing = false;
-        if (state.autoInterval) {
-            clearInterval(state.autoInterval);
-            state.autoInterval = null;
-        }
-
-        if (state.timerInterval) clearInterval(state.timerInterval);
+        if (state.autoInterval) { clearInterval(state.autoInterval); state.autoInterval = null; }
+        if (state.timerInterval) { clearInterval(state.timerInterval); }
+        
         state.timerInterval = setInterval(() => {
             if (state.isPlaying) {
                 state.time++;
@@ -488,15 +433,11 @@
             }
         }, 1000);
 
-        updateStatsUI();
-
         let deck = [];
         for (let s = 0; s < 4; s++) {
             for (let r = 0; r < 13; r++) {
                 deck.push({
-                    suit: SUITS[s],
-                    rank: RANKS[r],
-                    value: r + 1,
+                    suit: SUITS[s], rank: RANKS[r], value: r + 1,
                     color: (SUITS[s] === '♥' || SUITS[s] === '♦') ? 'red' : 'black',
                     isFaceUp: false
                 });
@@ -517,7 +458,6 @@
         }
 
         state.stock = deck;
-
         renderBoard();
     }
 
@@ -527,8 +467,6 @@
         document.getElementById('best-time').innerText = bestTime !== null ? formatTime(bestTime) : '--:--';
         document.getElementById('best-moves').innerText = bestMoves !== null ? bestMoves : '--';
         document.getElementById('worldwide-count-display').innerText = globalGameCount;
-        document.getElementById('worldwide-time-display').innerText = worldwideBestTime !== null ? formatTime(worldwideBestTime) : '--:--';
-        document.getElementById('worldwide-moves-display').innerText = worldwideBestMoves !== null ? worldwideBestMoves : '--';
     }
 
     /* --- RENDERING --- */
@@ -540,7 +478,6 @@
         } else {
             el.classList.add('face-up');
             let suitClass = card.color === 'red' ? 'red-suit' : 'black-suit';
-            
             el.innerHTML = `
                 <div class="${suitClass}">
                     <div class="value">${card.rank}</div>
@@ -551,15 +488,9 @@
         }
 
         el.style.zIndex = zIndex;
-        if (offsetTop > 0) {
-            el.style.top = offsetTop + '%';
-        }
+        if (offsetTop > 0) el.style.top = offsetTop + '%';
 
-        el.onclick = (e) => {
-            e.stopPropagation();
-            handleCardClick(area, pileIdx, cardIdx);
-        };
-
+        el.onclick = (e) => { e.stopPropagation(); handleCardClick(area, pileIdx, cardIdx); };
         return el;
     }
 
@@ -590,17 +521,14 @@
         for (let i = 0; i < 7; i++) {
             let tDiv = document.getElementById('tableau-' + i);
             tDiv.innerHTML = '<div class="empty-slot"></div>';
-            
             let pile = state.tableau[i];
             let currentOffset = 0;
-            
             for (let j = 0; j < pile.length; j++) {
                 let card = pile[j];
                 tDiv.appendChild(createCardElement(card, 'tableau', i, j, j + 1, currentOffset));
                 currentOffset += card.isFaceUp ? 28 : 12;
             }
         }
-
         checkAutoFinishAvailable();
     }
 
@@ -617,19 +545,13 @@
         let targetCard = targetPile.length > 0 ? targetPile[targetPile.length - 1] : null;
 
         if (targetArea === 'tableau') {
-            if (!targetCard) {
-                return baseCard.value === 13;
-            } else {
-                return targetCard.color !== baseCard.color && targetCard.value === baseCard.value + 1;
-            }
+            if (!targetCard) return baseCard.value === 13;
+            else return targetCard.color !== baseCard.color && targetCard.value === baseCard.value + 1;
         } 
         else if (targetArea === 'foundation') {
             if (stack.length === 1) {
-                if (!targetCard) {
-                    return baseCard.value === 1;
-                } else {
-                    return targetCard.suit === baseCard.suit && targetCard.value + 1 === baseCard.value;
-                }
+                if (!targetCard) return baseCard.value === 1;
+                else return targetCard.suit === baseCard.suit && targetCard.value + 1 === baseCard.value;
             }
         }
         return false;
@@ -638,17 +560,13 @@
     function performMove(selArea, selPileIdx, selCardIdx, targetArea, targetPileIdx) {
         let sourcePile = getPileArray(selArea, selPileIdx);
         let targetPile = getPileArray(targetArea, targetPileIdx);
-        
         let stackToMove = sourcePile.splice(selCardIdx, sourcePile.length - selCardIdx);
-        for (let i = 0; i < stackToMove.length; i++) {
-            targetPile.push(stackToMove[i]);
-        }
+        
+        for (let i = 0; i < stackToMove.length; i++) targetPile.push(stackToMove[i]);
 
         if (selArea === 'tableau' && sourcePile.length > 0) {
             let newTop = sourcePile[sourcePile.length - 1];
-            if (!newTop.isFaceUp) {
-                newTop.isFaceUp = true;
-            }
+            if (!newTop.isFaceUp) newTop.isFaceUp = true;
         }
 
         incrementMove();
@@ -664,7 +582,6 @@
         let stackToMove = sourcePile.slice(selCardIdx);
         let baseCardToMove = stackToMove[0];
 
-        // Priority 1: Foundation (Home row) - only if not starting from foundation
         if (selArea !== 'foundation' && isSingleCard) {
             for (let i = 0; i < 4; i++) {
                 if (isValidMove(baseCardToMove, stackToMove, 'foundation', i)) {
@@ -674,11 +591,9 @@
             }
         }
 
-        // Priority 2: Tableau with least amount of cards
         let validTableaus = [];
         for (let i = 0; i < 7; i++) {
             if (selArea === 'tableau' && selPileIdx === i) continue;
-            
             if (isValidMove(baseCardToMove, stackToMove, 'tableau', i)) {
                 let targetPile = getPileArray('tableau', i);
                 validTableaus.push({ idx: i, length: targetPile.length });
@@ -690,7 +605,6 @@
             performMove(selArea, selPileIdx, selCardIdx, 'tableau', validTableaus[0].idx);
             return true;
         }
-
         return false;
     }
 
@@ -708,7 +622,6 @@
 
         let clickedPile = getPileArray(area, pileIdx);
         let clickedCard = clickedPile[cardIdx];
-
         if (clickedCard && clickedCard.isFaceUp) {
             executeAutoMove(area, pileIdx, cardIdx);
         }
@@ -716,7 +629,6 @@
 
     function handlePileClick(area, pileIdx) {
         if (state.isAutoFinishing) return;
-
         if (area === 'stock' && state.stock.length === 0 && state.waste.length > 0) {
             while(state.waste.length > 0) {
                 let c = state.waste.pop();
@@ -738,27 +650,14 @@
         if (isWon) {
             state.isPlaying = false;
             clearInterval(state.timerInterval);
-            if (state.autoInterval) {
-                clearInterval(state.autoInterval);
-                state.autoInterval = null;
-            }
+            if (state.autoInterval) { clearInterval(state.autoInterval); state.autoInterval = null; }
 
+            // Local Bests
             if (bestTime === null || state.time < bestTime) {
-                bestTime = state.time;
-                setStorage('solitaire_best_time', bestTime);
+                bestTime = state.time; setStorage('solitaire_best_time', bestTime);
             }
             if (bestMoves === null || state.moves < bestMoves) {
-                bestMoves = state.moves;
-                setStorage('solitaire_best_moves', bestMoves);
-            }
-
-            if (worldwideBestTime === null || state.time < worldwideBestTime) {
-                worldwideBestTime = state.time;
-                setStorage('solitaire_worldwide_best_time', worldwideBestTime);
-            }
-            if (worldwideBestMoves === null || state.moves < worldwideBestMoves) {
-                worldwideBestMoves = state.moves;
-                setStorage('solitaire_worldwide_best_moves', worldwideBestMoves);
+                bestMoves = state.moves; setStorage('solitaire_best_moves', bestMoves);
             }
 
             document.getElementById('win-time').innerText = formatTime(state.time);
@@ -771,14 +670,12 @@
     /* --- AUTO-FINISH LOGIC --- */
     function checkAutoFinishAvailable() {
         if (!state.isPlaying || state.isAutoFinishing || state.autoFinishPrompted) return;
-
         let hasFaceDown = false;
         for (let i = 0; i < 7; i++) {
             for (let j = 0; j < state.tableau[i].length; j++) {
                 if (!state.tableau[i][j].isFaceUp) hasFaceDown = true;
             }
         }
-
         if (!hasFaceDown) {
             state.autoFinishPrompted = true;
             document.getElementById('autofinish-modal').style.display = 'flex';
@@ -792,15 +689,10 @@
         state.autoInterval = setInterval(doAutoFinishStep, 250);
     }
 
-    function cancelAutoFinish() {
-        document.getElementById('autofinish-modal').style.display = 'none';
-    }
+    function cancelAutoFinish() { document.getElementById('autofinish-modal').style.display = 'none'; }
 
     function doAutoFinishStep() {
-        if (!state.isPlaying) {
-            clearInterval(state.autoInterval);
-            return;
-        }
+        if (!state.isPlaying) { clearInterval(state.autoInterval); return; }
 
         if (state.waste.length > 0) {
             let card = state.waste[state.waste.length - 1];
