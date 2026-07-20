@@ -6,7 +6,7 @@
     <title>Casino Solitaire</title>
     <style>
         :root {
-            /* Responsive card sizing. */
+            /* Responsive card sizing */
             --card-w: min(12vw, 90px);
             --card-h: calc(var(--card-w) * 1.45);
             --gap: calc(var(--card-w) * 0.15);
@@ -171,12 +171,6 @@
             border: 2px solid #fff;
         }
 
-        .card.selected {
-            transform: translateY(-5px);
-            box-shadow: 0 0 12px 4px #ffd700;
-            z-index: 100 !important;
-        }
-
         .card .value {
             font-size: calc(var(--card-w) * 0.35);
             font-weight: bold;
@@ -288,20 +282,28 @@
             <div class="empty-slot"></div>
         </div>
         <div class="pile spacer"></div>
-        <div id="foundation-0" class="pile foundation" onclick="handlePileClick('foundation', 0)"><div class="empty-slot"></div></div>
-        <div id="foundation-1" class="pile foundation" onclick="handlePileClick('foundation', 1)"><div class="empty-slot"></div></div>
-        <div id="foundation-2" class="pile foundation" onclick="handlePileClick('foundation', 2)"><div class="empty-slot"></div></div>
-        <div id="foundation-3" class="pile foundation" onclick="handlePileClick('foundation', 3)"><div class="empty-slot"></div></div>
+        <div id="foundation-0" class="pile foundation">
+            <div class="empty-slot"></div>
+        </div>
+        <div id="foundation-1" class="pile foundation">
+            <div class="empty-slot"></div>
+        </div>
+        <div id="foundation-2" class="pile foundation">
+            <div class="empty-slot"></div>
+        </div>
+        <div id="foundation-3" class="pile foundation">
+            <div class="empty-slot"></div>
+        </div>
     </div>
 
     <div class="row" id="tableau-row">
-        <div id="tableau-0" class="pile tableau" onclick="handlePileClick('tableau', 0)"><div class="empty-slot"></div></div>
-        <div id="tableau-1" class="pile tableau" onclick="handlePileClick('tableau', 1)"><div class="empty-slot"></div></div>
-        <div id="tableau-2" class="pile tableau" onclick="handlePileClick('tableau', 2)"><div class="empty-slot"></div></div>
-        <div id="tableau-3" class="pile tableau" onclick="handlePileClick('tableau', 3)"><div class="empty-slot"></div></div>
-        <div id="tableau-4" class="pile tableau" onclick="handlePileClick('tableau', 4)"><div class="empty-slot"></div></div>
-        <div id="tableau-5" class="pile tableau" onclick="handlePileClick('tableau', 5)"><div class="empty-slot"></div></div>
-        <div id="tableau-6" class="pile tableau" onclick="handlePileClick('tableau', 6)"><div class="empty-slot"></div></div>
+        <div id="tableau-0" class="pile tableau"><div class="empty-slot"></div></div>
+        <div id="tableau-1" class="pile tableau"><div class="empty-slot"></div></div>
+        <div id="tableau-2" class="pile tableau"><div class="empty-slot"></div></div>
+        <div id="tableau-3" class="pile tableau"><div class="empty-slot"></div></div>
+        <div id="tableau-4" class="pile tableau"><div class="empty-slot"></div></div>
+        <div id="tableau-5" class="pile tableau"><div class="empty-slot"></div></div>
+        <div id="tableau-6" class="pile tableau"><div class="empty-slot"></div></div>
     </div>
 </div>
 
@@ -322,7 +324,6 @@
 
 <script>
     /* --- UTILS & STORAGE --- */
-    // Using localStorage ensures persistence across sessions and local HTML file launches
     function setStorage(name, value) {
         try {
             window.localStorage.setItem(name, value.toString());
@@ -355,7 +356,6 @@
         waste: [],
         foundations: [[], [], [], []],
         tableau: [[], [], [], [], [], [], []],
-        selected: null,
         moves: 0,
         time: 0,
         timerInterval: null,
@@ -368,23 +368,18 @@
     let bestTime = getStorage('solitaire_best_time') ? parseInt(getStorage('solitaire_best_time')) : null;
     let bestMoves = getStorage('solitaire_best_moves') ? parseInt(getStorage('solitaire_best_moves')) : null;
 
-    // Load records into UI immediately upon page launch
     document.getElementById('best-time').innerText = bestTime !== null ? formatTime(bestTime) : '--:--';
     document.getElementById('best-moves').innerText = bestMoves !== null ? bestMoves : '--';
-
-    let lastTapDetails = null;
 
     /* --- INITIALIZATION --- */
     function initGame() {
         document.getElementById('victory').style.display = 'none';
         document.getElementById('autofinish-modal').style.display = 'none';
         
-        // Reset state
         state.stock = [];
         state.waste = [];
         state.foundations = [[], [], [], []];
         state.tableau = [[], [], [], [], [], [], []];
-        state.selected = null;
         state.moves = 0;
         state.time = 0;
         state.isPlaying = true;
@@ -394,7 +389,6 @@
             clearInterval(state.autoInterval);
             state.autoInterval = null;
         }
-        lastTapDetails = null;
 
         if (state.timerInterval) clearInterval(state.timerInterval);
         state.timerInterval = setInterval(() => {
@@ -406,7 +400,6 @@
 
         updateStatsUI();
 
-        // Create and shuffle deck
         let deck = [];
         for (let s = 0; s < 4; s++) {
             for (let r = 0; r < 13; r++) {
@@ -420,13 +413,11 @@
             }
         }
         
-        // Fisher-Yates Shuffle
         for (let i = deck.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [deck[i], deck[j]] = [deck[j], deck[i]];
         }
 
-        // Deal to tableau
         for (let i = 0; i < 7; i++) {
             for (let j = 0; j <= i; j++) {
                 let card = deck.pop();
@@ -435,7 +426,6 @@
             }
         }
 
-        // Rest to stock
         state.stock = deck;
 
         renderBoard();
@@ -467,17 +457,11 @@
             `;
         }
 
-        // Highlight selected
-        if (state.selected && state.selected.area === area && state.selected.pileIdx === pileIdx && state.selected.cardIdx <= cardIdx) {
-            el.classList.add('selected');
-        }
-
         el.style.zIndex = zIndex;
         if (offsetTop > 0) {
             el.style.top = offsetTop + '%';
         }
 
-        // Attach click handler specific to this card
         el.onclick = (e) => {
             e.stopPropagation();
             handleCardClick(area, pileIdx, cardIdx);
@@ -487,7 +471,6 @@
     }
 
     function renderBoard() {
-        // Render Stock
         let stockDiv = document.getElementById('stock');
         stockDiv.innerHTML = '<div class="empty-slot"></div>';
         if (state.stock.length > 0) {
@@ -495,7 +478,6 @@
             stockDiv.appendChild(createCardElement(topCard, 'stock', 0, state.stock.length - 1, 1, 0));
         }
 
-        // Render Waste
         let wasteDiv = document.getElementById('waste');
         wasteDiv.innerHTML = '<div class="empty-slot"></div>';
         if (state.waste.length > 0) {
@@ -503,7 +485,6 @@
             wasteDiv.appendChild(createCardElement(topCard, 'waste', 0, state.waste.length - 1, 1, 0));
         }
 
-        // Render Foundations
         for (let i = 0; i < 4; i++) {
             let fDiv = document.getElementById('foundation-' + i);
             fDiv.innerHTML = '<div class="empty-slot"></div>';
@@ -513,7 +494,6 @@
             }
         }
 
-        // Render Tableau
         for (let i = 0; i < 7; i++) {
             let tDiv = document.getElementById('tableau-' + i);
             tDiv.innerHTML = '<div class="empty-slot"></div>';
@@ -545,15 +525,15 @@
 
         if (targetArea === 'tableau') {
             if (!targetCard) {
-                return baseCard.value === 13; // King to empty tableau
+                return baseCard.value === 13;
             } else {
                 return targetCard.color !== baseCard.color && targetCard.value === baseCard.value + 1;
             }
         } 
         else if (targetArea === 'foundation') {
-            if (stack.length === 1) { // Foundations only accept 1 card at a time
+            if (stack.length === 1) {
                 if (!targetCard) {
-                    return baseCard.value === 1; // Ace to empty foundation
+                    return baseCard.value === 1;
                 } else {
                     return targetCard.suit === baseCard.suit && targetCard.value + 1 === baseCard.value;
                 }
@@ -571,7 +551,6 @@
             targetPile.push(stackToMove[i]);
         }
 
-        // Auto-flip newly exposed tableau card
         if (selArea === 'tableau' && sourcePile.length > 0) {
             let newTop = sourcePile[sourcePile.length - 1];
             if (!newTop.isFaceUp) {
@@ -579,15 +558,12 @@
             }
         }
 
-        state.selected = null;
         incrementMove();
         renderBoard();
         checkWin();
     }
 
     function executeAutoMove(selArea, selPileIdx, selCardIdx) {
-        if (selArea === 'foundation') return false; 
-
         let sourcePile = getPileArray(selArea, selPileIdx);
         if (!sourcePile || sourcePile.length === 0) return false;
         
@@ -595,8 +571,8 @@
         let stackToMove = sourcePile.slice(selCardIdx);
         let baseCardToMove = stackToMove[0];
 
-        // Priority 1: Foundation (Home row)
-        if (isSingleCard) {
+        // Priority 1: Foundation (Home row) - only if not starting from foundation
+        if (selArea !== 'foundation' && isSingleCard) {
             for (let i = 0; i < 4; i++) {
                 if (isValidMove(baseCardToMove, stackToMove, 'foundation', i)) {
                     performMove(selArea, selPileIdx, selCardIdx, 'foundation', i);
@@ -626,85 +602,35 @@
     }
 
     function handleCardClick(area, pileIdx, cardIdx) {
-        if (state.isAutoFinishing) return; // Block input during auto-finish sequence
+        if (state.isAutoFinishing) return;
 
-        let now = Date.now();
-        let tapId = `${area}-${pileIdx}-${cardIdx}`;
-
-        // Double-tap auto-move detection
-        if (area !== 'stock' && lastTapDetails && lastTapDetails.id === tapId && (now - lastTapDetails.time) < 400) {
-            lastTapDetails = null; // Clear tap
-            let moved = executeAutoMove(area, pileIdx, cardIdx);
-            if (!moved) {
-                state.selected = null; // Deselect on invalid double tap
-                renderBoard();
-            }
-            return;
-        }
-
-        lastTapDetails = { id: tapId, time: now };
-
-        let clickedPile = getPileArray(area, pileIdx);
-        let clickedCard = clickedPile[cardIdx];
-
-        if (!state.selected) {
-            if (area === 'stock') {
-                let card = state.stock.pop();
-                card.isFaceUp = true;
-                state.waste.push(card);
-                incrementMove();
-                renderBoard();
-                return;
-            }
-
-            if (clickedCard.isFaceUp) {
-                state.selected = { area, pileIdx, cardIdx };
-                renderBoard();
-            }
-            return;
-        }
-
-        if (state.selected.area === area && state.selected.pileIdx === pileIdx && state.selected.cardIdx === cardIdx) {
-            state.selected = null;
+        if (area === 'stock') {
+            let card = state.stock.pop();
+            card.isFaceUp = true;
+            state.waste.push(card);
+            incrementMove();
             renderBoard();
             return;
         }
 
-        attemptMove(area, pileIdx);
+        let clickedPile = getPileArray(area, pileIdx);
+        let clickedCard = clickedPile[cardIdx];
+
+        if (clickedCard && clickedCard.isFaceUp) {
+            executeAutoMove(area, pileIdx, cardIdx);
+        }
     }
 
     function handlePileClick(area, pileIdx) {
-        if (state.isAutoFinishing) return; // Block input during auto-finish sequence
+        if (state.isAutoFinishing) return;
 
-        if (!state.selected) {
-            if (area === 'stock' && state.stock.length === 0 && state.waste.length > 0) {
-                while(state.waste.length > 0) {
-                    let c = state.waste.pop();
-                    c.isFaceUp = false;
-                    state.stock.push(c);
-                }
-                incrementMove();
-                renderBoard();
+        if (area === 'stock' && state.stock.length === 0 && state.waste.length > 0) {
+            while(state.waste.length > 0) {
+                let c = state.waste.pop();
+                c.isFaceUp = false;
+                state.stock.push(c);
             }
-            return;
-        }
-
-        attemptMove(area, pileIdx);
-    }
-
-    function attemptMove(targetArea, targetPileIdx) {
-        let selArea = state.selected.area;
-        let selPileIdx = state.selected.pileIdx;
-        let selCardIdx = state.selected.cardIdx;
-        
-        let sourcePile = getPileArray(selArea, selPileIdx);
-        let stackToMove = sourcePile.slice(selCardIdx);
-        let baseCardToMove = stackToMove[0];
-
-        if (isValidMove(baseCardToMove, stackToMove, targetArea, targetPileIdx)) {
-            performMove(selArea, selPileIdx, selCardIdx, targetArea, targetPileIdx);
-        } else {
-            state.selected = null;
+            incrementMove();
             renderBoard();
         }
     }
@@ -724,7 +650,6 @@
                 state.autoInterval = null;
             }
 
-            // Update Storage
             if (bestTime === null || state.time < bestTime) {
                 bestTime = state.time;
                 setStorage('solitaire_best_time', bestTime);
@@ -734,7 +659,6 @@
                 setStorage('solitaire_best_moves', bestMoves);
             }
 
-            // Display Victory
             document.getElementById('win-time').innerText = formatTime(state.time);
             document.getElementById('win-moves').innerText = state.moves;
             document.getElementById('victory').style.display = 'flex';
@@ -762,8 +686,7 @@
     function startAutoFinish() {
         document.getElementById('autofinish-modal').style.display = 'none';
         state.isAutoFinishing = true;
-        state.selected = null; // Clear any hanging selection
-        renderBoard(); // refresh visuals
+        renderBoard();
         state.autoInterval = setInterval(doAutoFinishStep, 250);
     }
 
@@ -777,7 +700,6 @@
             return;
         }
 
-        // 1. Try waste to foundation
         if (state.waste.length > 0) {
             let card = state.waste[state.waste.length - 1];
             for (let i = 0; i < 4; i++) {
@@ -788,7 +710,6 @@
             }
         }
 
-        // 2. Try tableau bottoms to foundation
         for (let t = 0; t < 7; t++) {
             if (state.tableau[t].length > 0) {
                 let cardIdx = state.tableau[t].length - 1;
@@ -802,7 +723,6 @@
             }
         }
 
-        // 3. Cycle stock
         if (state.stock.length > 0) {
             let card = state.stock.pop();
             card.isFaceUp = true;
@@ -811,7 +731,6 @@
             renderBoard();
             return;
         } else if (state.waste.length > 0) {
-            // Recycle waste
             while (state.waste.length > 0) {
                 let c = state.waste.pop();
                 c.isFaceUp = false;
@@ -823,9 +742,7 @@
         }
     }
 
-    // Launch game on load
     window.onload = initGame;
-    
 </script>
 </body>
 </html>
