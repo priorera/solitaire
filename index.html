@@ -77,8 +77,13 @@
             color: #ccc;
             margin-top: 2px;
         }
+        
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+        }
 
-        #btn-new-game-header {
+        #btn-new-game-header, #btn-auto-complete {
             background: linear-gradient(to bottom, #d4af37, #aa8529);
             border: 1px solid #ffd700;
             border-radius: 20px;
@@ -94,9 +99,18 @@
             transition: transform 0.1s;
         }
 
-        #btn-new-game-header:active {
+        #btn-new-game-header:active:not(:disabled), #btn-auto-complete:active:not(:disabled) {
             transform: translateY(2px);
             box-shadow: 0 1px 2px rgba(0,0,0,0.4), inset 0 1px 2px rgba(0,0,0,0.4);
+        }
+
+        #btn-auto-complete:disabled {
+            background: linear-gradient(to bottom, #777, #555);
+            border-color: #888;
+            color: #aaa;
+            cursor: not-allowed;
+            box-shadow: none;
+            text-shadow: none;
         }
 
         /* Play Area */
@@ -169,6 +183,13 @@
         .card.face-down {
             background: repeating-linear-gradient(135deg, #b22222, #b22222 10px, #800000 10px, #800000 20px);
             border: 2px solid #fff;
+        }
+        
+        .card .top-left {
+            display: flex;
+            flex-direction: row;
+            align-items: baseline;
+            gap: 2px;
         }
 
         .card .value {
@@ -246,11 +267,6 @@
             transform: scale(0.95);
         }
 
-        .btn-row {
-            display: flex;
-            justify-content: center;
-        }
-
         .spacer { visibility: hidden; }
 
         /* Footer Counter Styling - Fully Dynamic & Responsive */
@@ -294,7 +310,10 @@
             <div class="record">Best: <span id="best-time">--:--</span></div>
         </div>
         
-        <button id="btn-new-game-header" onclick="initGame()">New Game</button>
+        <div class="header-buttons">
+            <button id="btn-new-game-header" onclick="initGame()">New Game</button>
+            <button id="btn-auto-complete" onclick="startAutoFinish()" disabled>Auto-Complete</button>
+        </div>
         
         <div class="stat-group">
             <div>MOVES</div>
@@ -338,15 +357,6 @@
 
 <div id="footer-counter">
     <span>Worldwide Games Played: <strong id="worldwide-count-display">...</strong></span>
-</div>
-
-<div id="autofinish-modal" class="overlay">
-    <h1>ALL CARDS REVEALED!</h1>
-    <p>You have successfully unlocked every upside-down card.<br>Would you like to auto-finish the game?</p>
-    <div class="btn-row">
-        <button class="btn-large" onclick="startAutoFinish()">YES</button>
-        <button class="btn-large" onclick="cancelAutoFinish()">NO</button>
-    </div>
 </div>
 
 <div id="victory" class="overlay">
@@ -412,7 +422,7 @@
         updateStatsUI();
 
         document.getElementById('victory').style.display = 'none';
-        document.getElementById('autofinish-modal').style.display = 'none';
+        document.getElementById('btn-auto-complete').disabled = true;
         
         state.stock = [];
         state.waste = [];
@@ -479,7 +489,7 @@
             el.classList.add('face-up');
             let suitClass = card.color === 'red' ? 'red-suit' : 'black-suit';
             el.innerHTML = `
-                <div class="${suitClass}">
+                <div class="${suitClass} top-left">
                     <div class="value">${card.rank}</div>
                     <div class="suit-small">${card.suit}</div>
                 </div>
@@ -678,18 +688,16 @@
         }
         if (!hasFaceDown) {
             state.autoFinishPrompted = true;
-            document.getElementById('autofinish-modal').style.display = 'flex';
+            document.getElementById('btn-auto-complete').disabled = false;
         }
     }
 
     function startAutoFinish() {
-        document.getElementById('autofinish-modal').style.display = 'none';
+        document.getElementById('btn-auto-complete').disabled = true;
         state.isAutoFinishing = true;
         renderBoard();
-        state.autoInterval = setInterval(doAutoFinishStep, 250);
+        state.autoInterval = setInterval(doAutoFinishStep, 125); // Twice as fast (was 250)
     }
-
-    function cancelAutoFinish() { document.getElementById('autofinish-modal').style.display = 'none'; }
 
     function doAutoFinishStep() {
         if (!state.isPlaying) { clearInterval(state.autoInterval); return; }
